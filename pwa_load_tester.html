@@ -1,0 +1,192 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+.card{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);padding:1.25rem;margin-bottom:1rem}
+.label{font-size:13px;color:var(--color-text-secondary);margin-bottom:6px;display:block}
+input[type=text],input[type=number]{width:100%;padding:8px 12px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);font-size:14px;background:var(--color-background-primary);color:var(--color-text-primary)}
+input:focus{outline:none;border-color:#378ADD}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:1rem}
+.btn{width:100%;padding:10px;border-radius:var(--border-radius-md);font-size:14px;font-weight:500;cursor:pointer;border:0.5px solid var(--color-border-secondary);background:var(--color-background-primary);color:var(--color-text-primary);transition:background 0.15s}
+.btn:hover{background:var(--color-background-secondary)}
+.btn.primary{background:#378ADD;color:#fff;border-color:#185FA5}
+.btn.primary:hover{background:#185FA5}
+.btn.danger{background:#E24B4A;color:#fff;border-color:#A32D2D}
+.btn.danger:hover{background:#A32D2D}
+.btn:disabled{opacity:0.4;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:1rem}
+.stat{background:var(--color-background-secondary);border-radius:var(--border-radius-md);padding:12px;text-align:center}
+.stat-val{font-size:22px;font-weight:500;color:var(--color-text-primary)}
+.stat-lbl{font-size:12px;color:var(--color-text-secondary);margin-top:2px}
+.log-box{background:var(--color-background-secondary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);height:220px;overflow-y:auto;padding:10px;font-size:12px;font-family:var(--font-mono)}
+.log-entry{padding:2px 0;border-bottom:0.5px solid var(--color-border-tertiary);color:var(--color-text-secondary)}
+.log-entry.ok{color:#1D9E75}
+.log-entry.err{color:#E24B4A}
+.log-entry.info{color:#378ADD}
+.progress-bar{height:6px;background:var(--color-background-secondary);border-radius:3px;margin-bottom:1rem;overflow:hidden}
+.progress-fill{height:100%;background:#378ADD;border-radius:3px;transition:width 0.3s;width:0%}
+h2{font-size:16px;font-weight:500;margin-bottom:1rem;color:var(--color-text-primary)}
+</style>
+
+<div style="padding:1rem 0">
+  <div class="card">
+    <h2>Configuración del test</h2>
+    <div style="margin-bottom:1rem">
+      <label class="label">URL del sitio a testear</label>
+      <input type="text" id="url" value="https://ejemplo.com" placeholder="https://mi-blog.com">
+    </div>
+    <div class="row">
+      <div>
+        <label class="label">Número de visitas</label>
+        <input type="number" id="visits" value="10" min="1" max="200">
+      </div>
+      <div>
+        <label class="label">Intervalo (ms)</label>
+        <input type="number" id="interval" value="500" min="100" max="10000">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label class="label">Concurrencia (simultáneas)</label>
+        <input type="number" id="concurrency" value="3" min="1" max="20">
+      </div>
+      <div>
+        <label class="label">Timeout por visita (ms)</label>
+        <input type="number" id="timeout" value="5000" min="500" max="30000">
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="btn primary" id="startBtn" onclick="startTest()">Iniciar test</button>
+      <button class="btn danger" id="stopBtn" onclick="stopTest()" disabled>Detener</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-val" id="s-total">0</div><div class="stat-lbl">Total</div></div>
+    <div class="stat"><div class="stat-val" id="s-ok" style="color:#1D9E75">0</div><div class="stat-lbl">Exitosas</div></div>
+    <div class="stat"><div class="stat-val" id="s-err" style="color:#E24B4A">0</div><div class="stat-lbl">Errores</div></div>
+  </div>
+  <div class="stats" style="margin-top:-4px">
+    <div class="stat"><div class="stat-val" id="s-avg">—</div><div class="stat-lbl">ms promedio</div></div>
+    <div class="stat"><div class="stat-val" id="s-min">—</div><div class="stat-lbl">ms mínimo</div></div>
+    <div class="stat"><div class="stat-val" id="s-max">—</div><div class="stat-lbl">ms máximo</div></div>
+  </div>
+
+  <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+
+  <div class="card" style="padding:0.75rem">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <span style="font-size:13px;font-weight:500;color:var(--color-text-secondary)">Log en tiempo real</span>
+      <button class="btn" style="padding:4px 10px;font-size:12px" onclick="clearLog()">Limpiar</button>
+    </div>
+    <div class="log-box" id="log"></div>
+  </div>
+</div>
+
+<script>
+let running=false,stopped=false;
+let total=0,ok=0,err=0,times=[];
+
+function log(msg,type='info'){
+  const box=document.getElementById('log');
+  const d=document.createElement('div');
+  d.className='log-entry '+type;
+  const t=new Date().toLocaleTimeString('es',{hour12:false});
+  d.textContent=`[${t}] ${msg}`;
+  box.appendChild(d);
+  box.scrollTop=box.scrollHeight;
+}
+
+function clearLog(){document.getElementById('log').innerHTML=''}
+
+function updateStats(){
+  document.getElementById('s-total').textContent=total;
+  document.getElementById('s-ok').textContent=ok;
+  document.getElementById('s-err').textContent=err;
+  if(times.length>0){
+    const avg=Math.round(times.reduce((a,b)=>a+b,0)/times.length);
+    const min=Math.round(Math.min(...times));
+    const max=Math.round(Math.max(...times));
+    document.getElementById('s-avg').textContent=avg;
+    document.getElementById('s-min').textContent=min;
+    document.getElementById('s-max').textContent=max;
+  }
+}
+
+async function fetchVisit(url,timeout,idx){
+  const start=performance.now();
+  try{
+    const ctrl=new AbortController();
+    const tid=setTimeout(()=>ctrl.abort(),timeout);
+    const res=await fetch(url,{signal:ctrl.signal,mode:'no-cors'});
+    clearTimeout(tid);
+    const ms=Math.round(performance.now()-start);
+    times.push(ms);ok++;
+    log(`Visita #${idx} — completada en ${ms}ms`,'ok');
+  }catch(e){
+    const ms=Math.round(performance.now()-start);
+    err++;
+    const reason=e.name==='AbortError'?'timeout':e.message||'error de red';
+    log(`Visita #${idx} — ${reason} (${ms}ms)`,'err');
+  }
+  total++;
+  updateStats();
+}
+
+async function startTest(){
+  const url=document.getElementById('url').value.trim();
+  const visits=parseInt(document.getElementById('visits').value)||10;
+  const interval=parseInt(document.getElementById('interval').value)||500;
+  const concurrency=parseInt(document.getElementById('concurrency').value)||3;
+  const timeout=parseInt(document.getElementById('timeout').value)||5000;
+
+  if(!url.startsWith('http')){log('La URL debe comenzar con http:// o https://','err');return}
+
+  total=0;ok=0;err=0;times=[];
+  updateStats();
+  clearLog();
+  stopped=false;running=true;
+  document.getElementById('startBtn').disabled=true;
+  document.getElementById('stopBtn').disabled=false;
+  document.getElementById('progress').style.width='0%';
+
+  log(`Iniciando test: ${visits} visitas a ${url}`,'info');
+  log(`Concurrencia: ${concurrency} | Intervalo: ${interval}ms | Timeout: ${timeout}ms`,'info');
+
+  let idx=0;
+  let active=[];
+
+  while(idx<visits&&!stopped){
+    while(active.length<concurrency&&idx<visits&&!stopped){
+      idx++;
+      const p=fetchVisit(url,timeout,idx).then(()=>{
+        active.splice(active.indexOf(p),1);
+      });
+      active.push(p);
+      const pct=Math.round((idx/visits)*100);
+      document.getElementById('progress').style.width=pct+'%';
+      if(idx<visits)await new Promise(r=>setTimeout(r,interval));
+    }
+    if(active.length>0)await Promise.race(active);
+  }
+
+  await Promise.all(active);
+  running=false;
+  document.getElementById('startBtn').disabled=false;
+  document.getElementById('stopBtn').disabled=true;
+  document.getElementById('progress').style.width='100%';
+  if(!stopped){
+    const rate=ok>0?Math.round((ok/total)*100):0;
+    log(`Test finalizado. Tasa de éxito: ${rate}% (${ok}/${total})`,'info');
+  }else{
+    log('Test detenido manualmente.','err');
+  }
+}
+
+function stopTest(){
+  stopped=true;
+  log('Deteniendo test...','err');
+  document.getElementById('startBtn').disabled=false;
+  document.getElementById('stopBtn').disabled=true;
+}
+</script>
